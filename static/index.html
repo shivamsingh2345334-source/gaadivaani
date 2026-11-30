@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GaadiVaani — Voice-First Trip, Expense &amp; Detention Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ================================================================== -->
+    <!-- LEFT COLUMN: MOBILE-SIZED DRIVER & FLEET OWNER HIGH-CONTRAST FRAME -->
+    <!-- ================================================================== -->
+    <section class="mobile-frame" aria-label="GaadiVaani Driver and Owner App">
+      <header class="frame-header">
+        <div class="brand-row">
+          <div class="brand-identity">
+            <div class="brand-logo" aria-hidden="true">🚛</div>
+            <div>
+              <h1 class="brand-title">GaadiVaani</h1>
+              <p class="brand-subtitle">Voice Trip, Expense &amp; Detention AI</p>
+            </div>
+          </div>
+          <div class="header-badges">
+            <select id="langSelect" class="lang-select" aria-label="Select Voice Language">
+              <option value="hi-IN" data-dialect="hinglish" selected>Hindi / Hinglish</option>
+              <option value="hi-IN" data-dialect="bhojpuri">Bhojpuri-Hi</option>
+              <option value="en-IN" data-dialect="english">English-IN</option>
+            </select>
+            <span id="engineBadge" class="engine-pill local">
+              <span class="pulse-dot"></span>
+              <span id="engineBadgeText">Zero-Key Local Mode</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Primary Navigation Tabs -->
+        <nav class="mode-tabs" role="tablist">
+          <button
+            id="tabDriverBtn"
+            class="mode-tab active"
+            role="tab"
+            aria-selected="true"
+            data-tab="driver"
+          >
+            🎙️ Driver Voice Mode
+          </button>
+          <button
+            id="tabOwnerBtn"
+            class="mode-tab"
+            role="tab"
+            aria-selected="false"
+            data-tab="owner"
+          >
+            📊 Owner Ledger
+          </button>
+        </nav>
+      </header>
+
+      <!-- ================================================================ -->
+      <!-- TAB 1: DRIVER VOICE MODE (DEFAULT)                               -->
+      <!-- ================================================================ -->
+      <main id="panelDriver" class="tab-panel active" role="tabpanel">
+        <!-- Highway Offline Mode Toggle Bar -->
+        <div class="highway-bar">
+          <label class="toggle-control" for="offlineToggle">
+            <input type="checkbox" id="offlineToggle" />
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">
+              <strong id="networkStatusTitle">Highway Online</strong>
+              <small id="networkStatusSub">Live Q1/Q2 Cloud-Ready Sync</small>
+            </span>
+          </label>
+          <div class="offline-meta">
+            <span id="offlineQueueBadge" class="queue-count-pill">0 Queued</span>
+            <button id="flushOfflineBtn" class="mini-btn hidden" type="button">Sync Now</button>
+          </div>
+        </div>
+
+        <!-- Hero Microphone + Live Web Audio RMS Gate Zone (~58% focus) -->
+        <div class="hero-voice-zone">
+          <div class="mic-orbit-wrap">
+            <div id="micPulseRing" class="mic-pulse-ring"></div>
+            <button
+              id="driverMicBtn"
+              class="giant-mic-btn"
+              type="button"
+              aria-label="Tap to speak trip or expense"
+            >
+              <svg class="mic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+                <path d="M5 10a7 7 0 0 0 14 0"></path>
+                <line x1="12" y1="19" x2="12" y2="22"></line>
+                <line x1="8" y1="22" x2="16" y2="22"></line>
+              </svg>
+              <span id="micBtnLabel" class="mic-btn-label">बोलने के लिए दबाएँ</span>
+              <span id="micBtnSub" class="mic-btn-sub">Tap &amp; Speak in Hindi / Hinglish</span>
+            </button>
+          </div>
+
+          <!-- Live Web Audio API Waveform + RMS Noise Gate Meter -->
+          <div class="audio-telemetry-box">
+            <canvas id="waveformCanvas" width="380" height="46" aria-label="Live Audio Waveform"></canvas>
+            <div class="rms-meter-row">
+              <span class="rms-label">RMS Gate: <strong id="rmsDbLabel">-60 dB</strong></span>
+              <div class="rms-track" title="Noise Guard Speech Activity Gate">
+                <div id="rmsFill" class="rms-fill"></div>
+                <div class="rms-threshold-marker" title="Speech Floor Gate"></div>
+              </div>
+              <span id="noiseGuardBadge" class="guard-pill">Noise Guard ≥0.75</span>
+            </div>
+          </div>
+
+          <!-- Live Recognized Transcript Strip -->
+          <div class="transcript-strip">
+            <span id="liveTranscriptText" class="transcript-text placeholder">
+              "Bhai aaj petrol dalwaya..." ya "Ludhiana gate par 4 ghante ruka..."
+            </span>
+            <span id="confBadge" class="conf-badge">Ready</span>
+          </div>
+        </div>
+
+        <!-- Non-Destructive Alert Banner (Chatter Reject / Noise Warning) -->
+        <div id="alertBanner" class="alert-banner hidden" role="alert">
+          <span id="alertBannerIcon">⚠️</span>
+          <span id="alertBannerText"></span>
+        </div>
+
+        <!-- Stateful Context-Stitching & Confirmation Card -->
+        <div id="draftCard" class="draft-card idle">
+          <div class="draft-card-top">
+            <span id="draftStateBadge" class="draft-badge">READY FOR VOICE</span>
+            <span id="draftTtlBadge" class="ttl-pill hidden">15s Window</span>
+          </div>
+          <div id="draftCardBody" class="draft-card-body">
+            <p class="draft-idle-hint">
+              पंप या लोडिंग गेट पर रुक-रुक कर भी बोल सकते हैं — GaadiVaani अधूरे वाक्यों को अपने-आप जोड़ लेता है।
+            </p>
+          </div>
+          <div id="draftActionRow" class="draft-actions hidden">
+            <button id="confirmSaveBtn" class="action-btn confirm" type="button">
+              ✅ हाँ, Save करें (Haan)
+            </button>
+            <button id="editResetBtn" class="action-btn edit" type="button">
+              🔄 बदलो (Badlo)
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Quick Voice Test Chips (For Judges Testing Without Mic) -->
+        <details class="quick-chips-drawer" open>
+          <summary>⚡ Quick Voice Test Chips (No-Mic Judge Simulation)</summary>
+          <div class="chips-grid">
+            <button class="voice-chip" type="button" data-utterance="Bhai petrol dalwaya" data-conf="0.94">
+              1️⃣ "Bhai petrol dalwaya"
+            </button>
+            <button class="voice-chip" type="button" data-utterance="saade che hazaar ka" data-conf="0.96">
+              2️⃣ "saade che hazaar ka"
+            </button>
+            <button class="voice-chip danger" type="button" data-utterance="Aaj mood off hai" data-conf="0.91">
+              3️⃣ "Aaj mood off hai" (Reject)
+            </button>
+            <button class="voice-chip wide" type="button" data-utterance="Ludhiana gate par 4 ghante ruka, 6500 diesel, maal utar gaya" data-conf="0.95">
+              4️⃣ "Ludhiana gate par 4 ghante ruka, 6500 diesel, maal utar gaya"
+            </button>
+            <button class="voice-chip success" type="button" data-utterance="Haan" data-conf="0.98">
+              5️⃣ "Haan" (Confirm)
+            </button>
+            <button class="voice-chip warn" type="button" data-utterance="Badlo" data-conf="0.97">
+              6️⃣ "Badlo" (Reset)
+            </button>
+            <button class="voice-chip noise" type="button" data-utterance="petrol kuch hazaar" data-conf="0.52">
+              🔊 Test Low-Conf Noise (0.52)
+            </button>
+          </div>
+        </details>
+
+        <!-- Last 5 Logged Entries Preview -->
+        <section class="recent-section" aria-label="Last 5 Logged Entries">
+          <div class="section-head">
+            <h2>हाल की 5 एंट्री (Recent Trips)</h2>
+            <span id="recentCountLabel" class="subtle-count">0 entries</span>
+          </div>
+          <div id="driverRecentList" class="recent-list"></div>
+        </section>
+      </main>
+
+      <!-- ================================================================ -->
+      <!-- TAB 2: OWNER LEDGER & VOICE RETRIEVAL                            -->
+      <!-- ================================================================ -->
+      <main id="panelOwner" class="tab-panel" role="tabpanel">
+        <!-- KPI Summary Row -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Expense</span>
+            <strong id="kpiExpense" class="kpi-value">₹0</strong>
+          </div>
+          <div class="kpi-card amber">
+            <span class="kpi-label">Total Detention</span>
+            <strong id="kpiDetention" class="kpi-value">0 hrs</strong>
+          </div>
+          <div class="kpi-card emerald">
+            <span class="kpi-label">Deliveries Done</span>
+            <strong id="kpiDeliveries" class="kpi-value">0</strong>
+          </div>
+        </div>
+
+        <!-- Ask Ledger by Voice Retrieval Box -->
+        <section class="retrieval-card">
+          <div class="retrieval-header">
+            <div>
+              <h2>🔎 Ask Ledger by Voice (हिसाब पूछें)</h2>
+              <p>Speak in Hindi/Hinglish or tap a quick fleet question below</p>
+            </div>
+            <button id="ownerMicBtn" class="owner-mic-btn" type="button">
+              🎙️ पूछें (Ask)
+            </button>
+          </div>
+
+          <div class="owner-prompt-chips">
+            <button class="owner-q-chip" type="button" data-query="Aaj petrol ya diesel par kitna kharch hua?">
+              "Aaj petrol ya diesel par kitna kharch hua?"
+            </button>
+            <button class="owner-q-chip" type="button" data-query="Ludhiana mein kitne ghante detention hua?">
+              "Ludhiana mein kitne ghante detention hua?"
+            </button>
+            <button class="owner-q-chip" type="button" data-query="Total kharcha batao">
+              "Total kharcha batao"
+            </button>
+          </div>
+
+          <div id="ownerAnswerBox" class="owner-answer-box hidden">
+            <div class="answer-top">
+              <span id="ownerAnswerIntent" class="intent-tag">RETRIEVAL</span>
+              <button id="replayOwnerTtsBtn" class="mini-btn" type="button">🔊 सुने (Speak)</button>
+            </div>
+            <p id="ownerAnswerText" class="owner-answer-text"></p>
+          </div>
+        </section>
+
+        <!-- WhatsApp Billing Summary & Ledger Controls -->
+        <div class="ledger-actions-bar">
+          <button id="whatsappCopyBtn" class="whatsapp-btn" type="button">
+            📲 Copy WhatsApp Billing Summary
+          </button>
+          <div class="ledger-reset-group">
+            <button id="resetSeedBtn" class="ghost-btn" type="button" title="Restore 2 sample entries">
+              Reset Demo
+            </button>
+            <button id="clearLedgerBtn" class="ghost-btn danger-text" type="button" title="Clear all entries">
+              Clear DB
+            </button>
+          </div>
+        </div>
+
+        <!-- Structured Ledger Metadata Table -->
+        <div class="ledger-table-wrap">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Location</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Detention</th>
+                <th>Status &amp; Tags</th>
+              </tr>
+            </thead>
+            <tbody id="ownerLedgerBody"></tbody>
+          </table>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- RIGHT COLUMN: LIVE PYTHON TERMINAL ↔ SSE TELEMETRY DASHBOARD       -->
+    <!-- ================================================================== -->
+    <aside id="terminalDrawer" class="terminal-column" aria-label="Live Python Pipeline Telemetry">
+      <header class="terminal-header">
+        <div class="terminal-title-group">
+          <div class="window-dots" aria-hidden="true">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+          </div>
+          <div>
+            <h2 class="terminal-title">python stdout ↔ /api/logs/stream</h2>
+            <span id="sseStatusBadge" class="sse-badge connecting">SSE Connecting...</span>
+          </div>
+        </div>
+
+        <div class="terminal-controls">
+          <div class="queue-badges">
+            <span id="q1Badge" class="q-badge q1" title="Primary Live Stream Worker">
+              Q1: <strong id="q1Depth">0</strong> <small>(<span id="q1Total">0</span>)</small>
+            </span>
+            <span id="q2Badge" class="q-badge q2" title="Overflow / Burst Worker">
+              Q2: <strong id="q2Depth">0</strong> <small>(<span id="q2Total">0</span>)</small>
+            </span>
+          </div>
+          <button id="burstBtn" class="burst-btn" type="button">
+            ⚡ Simulate 5-Driver Burst (Q1+Q2)
+          </button>
+          <button id="clearLogsBtn" class="term-clear-btn" type="button">
+            Clear Logs
+          </button>
+          <button id="closeDrawerBtn" class="term-close-mobile" type="button" aria-label="Close Terminal">
+            ✕
+          </button>
+        </div>
+      </header>
+
+      <!-- Live Rolling Context Buffer (15s TTL / Last 3 Utterances JSON Preview) -->
+      <section class="context-inspector">
+        <div class="inspector-bar">
+          <span class="inspector-title">🧠 Layer 3 Rolling Context Buffer (15s TTL / Last 3 Utterances)</span>
+          <span id="contextStatusPill" class="ctx-pill idle">IDLE</span>
+        </div>
+        <pre id="contextJsonView" class="context-json">{ "status": "IDLE", "active_draft": null }</pre>
+      </section>
+
+      <!-- Streaming Real-Time Terminal Log Viewport -->
+      <div id="terminalLogViewport" class="terminal-logs" role="log" aria-live="polite"></div>
+    </aside>
+
+    <!-- Mobile Viewport Floating Drawer Toggle -->
+    <button id="mobileTerminalFab" class="mobile-term-fab" type="button">
+      💻 Live Terminal <span id="fabLogCount" class="fab-count">0</span>
+    </button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastNotification" class="toast hidden" role="status"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
