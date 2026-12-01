@@ -20,7 +20,7 @@ It transforms everyday voice conversations into structured financial records —
 | Resource | Link |
 |---|---|
 | 🌐 Live Demo | (https://gaadivaani.onrender.com/) |
-| 🎬 Demo Video | [Watch 3-Minute Demo](https://youtu.be/YOUR-VIDEO-LINK) |
+| 🎬 Demo Video | [Watch 3-Minute Demo](https://youtu.be/9M2asanAFFw?si=DVYawkCSo13VpLW5) |
 | 💻 GitHub Repository | [View Source Code](https://github.com/shivamsingh2345334-source/gaadivaani) |
 | 🐳 Local Docker Demo | `docker compose up --build` |
 
